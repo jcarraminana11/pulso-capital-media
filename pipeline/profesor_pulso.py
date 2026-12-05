@@ -60,21 +60,24 @@ def _fondo():
   <path d="M{W},1540 C990,1730 880,1870 800,{H} H{W} Z" fill="{NAVY}"/>"""
 
 
+import base64 as _b64, os as _os
+
+# Logo OFICIAL (archivo entregado por el usuario el 05/12/2026): marca/logo-completo-recortado.png
+# (recorte de marca/logo-completo-transparente.png). No redibujar ni modificar.
+_LOGO_PNG = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "marca", "logo-completo-recortado.png")
+_LOGO_B64 = None
+LOGO_W, LOGO_H = 260, 176  # proporción 600x407 del archivo
+
+
 def _logo():
-    cx = W / 2
-    return f"""
-  <g id="logo">
-    <text x="{cx-16}" y="146" font-family="{FONT_UI}" font-weight="500" font-size="128"
-          fill="{NAVY}" text-anchor="middle">P</text>
-    <text x="{cx+14}" y="176" font-family="{FONT_UI}" font-weight="500" font-size="92"
-          fill="{NAVY}" text-anchor="middle">C</text>
-    <rect x="{cx-48}" y="112" width="96" height="16" fill="{WHITE}"/>
-    <polyline points="{cx-48},120 {cx-12},120 {cx-2},100 {cx+10},140 {cx+20},110 {cx+28},120 {cx+48},120"
-          fill="none" stroke="{GREEN}" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
-    <text x="{cx}" y="210" font-family="{FONT_UI}" font-weight="500" font-size="29"
-          letter-spacing="3" fill="{NAVY}" text-anchor="middle">PULSO CAPITAL</text>
-    <rect x="{cx-60}" y="222" width="120" height="4" rx="2" fill="{GREEN}"/>
-  </g>"""
+    """Logo oficial centrado arriba (ocupa ~y 50-226, mismo hueco que el antiguo)."""
+    global _LOGO_B64
+    if _LOGO_B64 is None:
+        with open(_LOGO_PNG, "rb") as fh:
+            _LOGO_B64 = _b64.b64encode(fh.read()).decode()
+    x = W / 2 - LOGO_W / 2
+    return (f'\n  <g id="logo"><image x="{x:.0f}" y="50" width="{LOGO_W}" height="{LOGO_H}" '
+            f'href="data:image/png;base64,{_LOGO_B64}"/></g>')
 
 
 def _pizarra():
