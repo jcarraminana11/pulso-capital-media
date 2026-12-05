@@ -363,8 +363,84 @@ def pre_pulpo(t):
         out.append(pill(540, 1730, "¡Y SIGUE!", back_out((t - t_sigue) / 0.3), fill=GREEN, fg=WHITE, stroke=GREEN, size=52))
     return "".join(out)
 
-PRE_HOOKS = {"tiburon": pre_tiburon, "cohete": pre_cohete, "rayo": pre_rayo, "pulpo": pre_pulpo}
-HOOKS = {"globo": hook_globo, "monedas": hook_monedas, "crono": hook_crono, "sello": hook_sello}
+def phone(cx, cy, body, s=1.0, w=560, h=1000):
+    """Móvil realista con pantalla blanca; body se dibuja en coordenadas de pantalla (0,0 arriba-izq)."""
+    x0, y0 = cx - w / 2, cy - h / 2
+    return (f'<g transform="translate({cx} {cy}) scale({s:.3f}) translate({-cx} {-cy})">'
+            f'<rect x="{x0-22}" y="{y0-22}" width="{w+44}" height="{h+44}" rx="70" fill="#1B1F2A"/>'
+            f'<rect x="{x0}" y="{y0}" width="{w}" height="{h}" rx="52" fill="#F5F7FB"/>'
+            f'<rect x="{cx-70}" y="{y0+14}" width="140" height="30" rx="15" fill="#1B1F2A"/>'
+            f'<g transform="translate({x0} {y0})">{body}</g></g>')
+
+MESES = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
+
+def pre_alquiler(t):
+    """Gancho real: app del banco con el alquiler saliendo mes tras mes; el total sube hasta 48.000 €."""
+    out = [grid_bg(t)]
+    t_rep = pre_t(2)              # "y el siguiente"
+    t_5 = pre_t(4)                # "en cinco años"
+    t_48 = pre_t(5)               # "48.000 €"
+    if t < t_rep:
+        n = 1
+    elif t < t_5:
+        n = 1 + int((t - t_rep) / 0.45) + 1
+    else:
+        n = 60 if t >= t_48 else min(59, 4 + int((t - t_5) * 30))
+    total = 800 * n if t < t_48 else 48000
+    body = [f'<rect x="0" y="60" width="560" height="170" fill="{GREEN}"/>',
+            f'<text x="36" y="118" font-family="Poppins" font-weight="500" font-size="28" fill="#FFFFFF">Mi cuenta · Movimientos</text>',
+            f'<text x="36" y="200" font-family="Poppins" font-weight="700" font-size="64" fill="#FFFFFF">-{total:,.0f} €</text>'.replace(",", "."),
+            f'<text x="380" y="200" font-family="Poppins" font-weight="500" font-size="24" fill="#E8F7E8">en alquiler</text>']
+    rows = min(n, 7)
+    for k in range(rows):
+        m = n - 1 - k
+        y = 290 + k * 96
+        mes = f"{MESES[m % 12]} {2021 + m // 12}"
+        body.append(f'<rect x="24" y="{y-52}" width="512" height="84" rx="18" fill="#FFFFFF"/>'
+                    f'<circle cx="74" cy="{y-10}" r="26" fill="#FBE3E2"/>'
+                    f'<path d="M62,{y-4} L74,{y-20} L86,{y-4} M66,{y-4} L66,{y+6} L82,{y+6} L82,{y-4}" stroke="{RED}" stroke-width="4" fill="none"/>'
+                    f'<text x="118" y="{y-14}" font-family="Poppins" font-weight="600" font-size="28" fill="{NAVY}">Alquiler piso</text>'
+                    f'<text x="118" y="{y+18}" font-family="Poppins" font-weight="400" font-size="22" fill="#6B7487">{mes}</text>'
+                    f'<text x="516" y="{y}" font-family="Poppins" font-weight="700" font-size="30" fill="{RED}" text-anchor="end">-800,00 €</text>')
+    out.append(phone(540, 760, "".join(body), back_out(t / 0.45)))
+    if t >= t_5:
+        out.append(pill(540, 1395, f"{min(60, n)} MESES", back_out((t - t_5) / 0.3), size=46))
+    t_no = pre_t(6)
+    if t >= t_no:
+        out.append(pill(540, 170, "QUE NO VUELVEN", back_out((t - t_no) / 0.3), fill=RED, fg=WHITE, stroke=RED, size=54))
+    return "".join(out)
+
+def hook_casa(t):
+    """Las monedas del alquiler entran en una casa que se va llenando: ¿y si fuera tuya?"""
+    out = [grid_bg(t)]
+    cx, by = 540, 1200
+    s = back_out(t / 0.45)
+    fill = min(1.0, max(0.0, (t - 0.4) / 2.2))
+    top, bot = 640, by
+    lvl = bot - (bot - top) * fill
+    out.append(f'<g transform="translate({cx} {by}) scale({s:.3f}) translate({-cx} {-by})">'
+               f'<clipPath id="casa"><path d="M{cx-260},{by} L{cx-260},{by-360} L{cx},{by-560} L{cx+260},{by-360} L{cx+260},{by} Z"/></clipPath>'
+               f'<path d="M{cx-260},{by} L{cx-260},{by-360} L{cx},{by-560} L{cx+260},{by-360} L{cx+260},{by} Z" fill="#1E3560"/>'
+               f'<rect clip-path="url(#casa)" x="{cx-270}" y="{lvl:.1f}" width="540" height="{by-lvl+5:.1f}" fill="{GREEN}"/>'
+               f'<path d="M{cx-300},{by-330} L{cx},{by-600} L{cx+300},{by-330}" stroke="#E9EDF5" stroke-width="34" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+               f'<path d="M{cx-260},{by} L{cx-260},{by-360} M{cx+260},{by-360} L{cx+260},{by} L{cx-260},{by}" stroke="#E9EDF5" stroke-width="16" fill="none"/>'
+               f'<rect x="{cx-60}" y="{by-170}" width="120" height="170" rx="10" fill="#E9EDF5"/>'
+               f'<circle cx="{cx+35}" cy="{by-85}" r="9" fill="{NAVY}"/></g>')
+    if t > 0.3:
+        for k in range(5):
+            ph = ((t * 1.1) + k / 5) % 1
+            x = 90 + (cx - 120 - 90) * ph
+            out.append(coin(x, 860 - 90 * math.sin(ph * math.pi)))
+        out.append(pill(180, 700, "800 €/MES", 1, size=38))
+    t_tuya = chunk_t("h1", 2)
+    if t >= t_tuya:
+        out.append(pill(540, 1380, "TU CASA", back_out((t - t_tuya) / 0.3), fill=GREEN, fg=WHITE, stroke=GREEN, size=60))
+    return "".join(out)
+
+PRE_HOOKS = {"tiburon": pre_tiburon, "cohete": pre_cohete, "rayo": pre_rayo, "pulpo": pre_pulpo,
+             "alquiler": pre_alquiler}
+HOOKS = {"globo": hook_globo, "monedas": hook_monedas, "crono": hook_crono, "sello": hook_sello,
+         "casa": hook_casa}
 
 # ---------- profesor ----------
 def fit_font(txt):
