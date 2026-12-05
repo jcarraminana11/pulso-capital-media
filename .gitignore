@@ -1,0 +1,7 @@
+# nunca subir claves ni archivos de trabajo
+*.env*
+.env*
+**/frames/
+**/audio/
+**/prev_*.png
+__pycache__/
