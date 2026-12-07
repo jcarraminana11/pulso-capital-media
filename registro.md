@@ -38,3 +38,7 @@ Descartados por el usuario: Reel 3 "El piso que se paga solo" (no le gusta). Ree
 ## Reglas de reels desde el 05/12/2026 (pedidas por el usuario)
 - **Gancho real**: situaciones reales y cercanas del espectador (alquiler, nómina, el banco, una tasación…) con escenas realistas (móvil, app del banco, recibos), no curiosidades sin relación (nada de pulpos ni tiburones).
 - **Diálogo fluido, sin parones**: todo el reel (pre-gancho incluido) en UNA sola toma con `pipeline/voz.py`; texto escrito como se habla, enlazando frases con comas y "y", sin puntos suspensivos; los silencios se recortan solos a 0,16 s. Ya no se usan voz_timeline.py ni prehook.py.
+
+## Regla nueva de reels (07/12/2026, pedida por el usuario)
+- **No dar la solución en el vídeo.** El reel plantea el problema con datos, pero no dice cómo se resuelve. Termina con la pregunta ("¿Y quién pone la diferencia?") y "Habla con nosotros y te ayudamos a solucionarlo: escríbeme ESTUDIO". La última línea de la pizarra es esa pregunta o "La solución → Escríbeme ESTUDIO". El texto de la publicación tampoco da la solución.
+- No modificar las piezas ya hechas o programadas.
