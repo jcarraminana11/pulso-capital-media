@@ -18,7 +18,7 @@ GOLD = "#F2C14E"
 RED = "#D9534F"
 FONT_FILE = "/usr/share/fonts/truetype/google-fonts/ofl/comicrelief/ComicRelief-Regular.ttf"
 BOARD_X, BOARD_Y0, BOARD_STEP = 112, 345, 112
-BOARD_MAXW = 880
+BOARD_MAXW = 820   # margen para la cursiva renderizada (antes 880)
 first_profe = next(s for s in SEGS if s["escena"] == "profe")
 first_cierre = next(s for s in SEGS if s["escena"] == "cierre")
 T_PROFE = first_profe["t0"] - 0.35
@@ -437,10 +437,335 @@ def hook_casa(t):
         out.append(pill(540, 1380, "TU CASA", back_out((t - t_tuya) / 0.3), fill=GREEN, fg=WHITE, stroke=GREEN, size=60))
     return "".join(out)
 
+# ---------- ganchos reales y ganchos del tema (semana 08-14/12/2026) ----------
+def tx(x, y, txt, size, weight=600, fill=None, anchor="start"):
+    return (f'<text x="{x}" y="{y}" font-family="Poppins" font-weight="{weight}" font-size="{size}" '
+            f'fill="{fill or NAVY}" text-anchor="{anchor}">{esc(txt)}</text>')
+
+def euros(v):
+    return f"{v:,.0f}".replace(",", ".") + " €"
+
+def tick(x, y, ok=True):
+    col = GREEN if ok else RED
+    mark = (f'<path d="M{x-10},{y} L{x-3},{y+8} L{x+11},{y-8}" stroke="#FFFFFF" stroke-width="5" fill="none" stroke-linecap="round"/>' if ok else
+            f'<path d="M{x-8},{y-8} L{x+8},{y+8} M{x+8},{y-8} L{x-8},{y+8}" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>')
+    return f'<circle cx="{x}" cy="{y}" r="20" fill="{col}"/>' + mark
+
+def app_bar(title, col=None):
+    return (f'<rect x="0" y="60" width="560" height="110" fill="{col or NAVY}"/>' + tx(36, 130, title, 32, 600, "#FFFFFF"))
+
+def card(y, h, inner, op=1.0):
+    return f'<g opacity="{op:.2f}"><rect x="24" y="{y}" width="512" height="{h}" rx="20" fill="#FFFFFF"/>{inner}</g>'
+
+def appear(t, t0, d=0.3):
+    return ease((t - t0) / d)
+
+def pre_tasacion(t):
+    """Tu compra va bien (precio 200.000, arras firmadas) y llega el correo de la tasadora: 180.000 €."""
+    out = [grid_bg(t)]
+    t_mail, t_open, t_180 = pre_t(4), pre_t(5), pre_t(6)
+    if t < t_open:
+        body = [app_bar("Mi compra · Zaragoza")]
+        items = [(pre_t(0), "Piso elegido", "3 hab · 85 m²"), (pre_t(1), "Precio acordado", "200.000 €"), (pre_t(3), "Arras firmadas", "Notaría pendiente")]
+        for k, (t0, a, b) in enumerate(items):
+            if t < t0 - 0.05: continue
+            y = 210 + k * 140
+            body.append(card(y, 120, tick(80, y + 60) + tx(122, y + 52, a, 30, 600) + tx(122, y + 92, b, 26, 500, "#6B7487"), appear(t, t0 - 0.05)))
+        if t >= t_mail:
+            dy = -140 + 140 * back_out((t - t_mail) / 0.35)
+            body.append(f'<g transform="translate(0 {dy:.1f})"><rect x="20" y="70" width="520" height="120" rx="24" fill="#FFFFFF" stroke="#C9D3E6" stroke-width="3"/>'
+                        f'<circle cx="80" cy="130" r="30" fill="{GREEN}"/>' + tx(80, 142, "@", 34, 700, "#FFFFFF", "middle") +
+                        tx(126, 120, "Tasadora · Nuevo correo", 26, 700) + tx(126, 160, "Informe de tasación de tu piso", 24, 500, "#6B7487") + '</g>')
+    else:
+        body = [app_bar("Correo")]
+        body.append(tx(36, 230, "Informe de tasación", 36, 700))
+        body.append(tx(36, 272, "De: Sociedad de tasación", 24, 500, "#6B7487"))
+        body.append(card(310, 150, tx(56, 360, "Precio de compra", 26, 500, "#6B7487") + tx(56, 425, "200.000 €", 52, 700)))
+        v = 200000 if t < t_180 else max(180000, 200000 - (t - t_180) * 60000)
+        col = NAVY if t < t_180 else RED
+        body.append(card(480, 170, tx(56, 530, "Valor de tasación", 26, 500, "#6B7487") + tx(56, 605, euros(v), 60, 700, col)))
+        if t >= t_180 + 0.3:
+            body.append(f'<rect x="24" y="680" width="512" height="90" rx="20" fill="#FBE3E2"/>' + tx(280, 738, "20.000 € por debajo", 32, 700, RED, "middle"))
+    out.append(phone(540, 760, "".join(body), back_out(t / 0.45)))
+    if t >= t_180:
+        out.append(pill(540, 170, "TASAN MENOS", back_out((t - t_180) / 0.3), fill=RED, fg=WHITE, stroke=RED, size=56))
+    return "".join(out)
+
+def hook_hueco(t):
+    """Barras: precio 200.000 vs tasación 180.000, el hueco parpadea en rojo."""
+    out = [grid_bg(t)]
+    base, x1, x2, wbar = 1180, 260, 620, 200
+    g = ease(t / 0.7)
+    h1, h2 = 640 * g, 576 * g
+    out.append(f'<rect x="{x1}" y="{base-h1:.1f}" width="{wbar}" height="{h1:.1f}" rx="14" fill="#C9D3E6"/>')
+    out.append(f'<rect x="{x2}" y="{base-h2:.1f}" width="{wbar}" height="{h2:.1f}" rx="14" fill="{GREEN}"/>')
+    out.append(tx(x1 + wbar / 2, base + 60, "PRECIO", 38, 700, WHITE, "middle") + tx(x2 + wbar / 2, base + 60, "TASACIÓN", 38, 700, WHITE, "middle"))
+    if g > 0.95:
+        out.append(tx(x1 + wbar / 2, base - 640 - 30, "200.000 €", 44, 700, WHITE, "middle") + tx(x2 + wbar / 2, base - 576 + 60, "180.000 €", 40, 700, WHITE, "middle"))
+        blink = 0.55 + 0.45 * abs(math.sin(t * 6))
+        out.append(f'<rect x="{x2}" y="{base-640}" width="{wbar}" height="64" rx="10" fill="{RED}" opacity="{blink:.2f}"/>')
+        out.append(f'<path d="M{x1+wbar},{base-640} L{x2},{base-640}" stroke="{RED}" stroke-width="6" stroke-dasharray="14 10"/>')
+    t_dif = chunk_t("h1", 1)
+    if t >= t_dif:
+        out.append(pill(540, 330, "¿QUIÉN LA PONE?", back_out((t - t_dif) / 0.3), fill=RED, fg=WHITE, stroke=RED, size=56))
+    return "".join(out)
+
+def pre_anuncio(t):
+    """Anuncio de un piso en Zaragoza: 180.000 €, 'ideal inversores', alquilado a 750 €."""
+    out = [grid_bg(t)]
+    body = [app_bar("Pisos en venta · Zaragoza", "#1E3560")]
+    # foto del piso (salón ilustrado)
+    body.append('<rect x="24" y="190" width="512" height="330" rx="20" fill="#DCE6F2"/>'
+                '<rect x="60" y="230" width="170" height="150" rx="8" fill="#A9C7E8"/><path d="M60,380 L145,300 L230,380 Z" fill="#8FB0D6"/>'
+                '<rect x="290" y="250" width="200" height="270" fill="#EEF2F8"/><rect x="24" y="440" width="512" height="80" fill="#C9B79C"/>'
+                '<rect x="80" y="400" width="200" height="70" rx="16" fill="#5A6A80"/><rect x="330" y="300" width="60" height="140" rx="6" fill="#F2C14E" opacity="0.6"/>')
+    body.append(tx(36, 600, "180.000 €", 64, 700) if t >= pre_t(2) - 0.05 else "")
+    if t >= pre_t(1) - 0.05:
+        body.append(tx(36, 650, "Piso · 3 hab · 80 m² · Zaragoza", 26, 500, "#6B7487"))
+    if t >= pre_t(3):
+        s = back_out((t - pre_t(3)) / 0.3)
+        body.append(f'<g transform="translate(280 730) scale({s:.3f}) rotate(-3) translate(-280 -730)"><rect x="40" y="690" width="480" height="80" rx="16" fill="#F2C14E"/>'
+                    + tx(280, 745, "¡IDEAL INVERSORES!", 36, 700, NAVY, "middle") + '</g>')
+    if t >= pre_t(4):
+        body.append(card(800, 110, tx(56, 852, "Alquilado actualmente", 24, 500, "#6B7487") + tx(56, 892, "750 €/mes", 40, 700, GREEN), appear(t, pre_t(4))))
+    out.append(phone(540, 760, "".join(body), back_out(t / 0.45)))
+    return "".join(out)
+
+def hook_calculadora(t):
+    """Calculadora: 180.000 € ... ¿cuánto pagar?"""
+    out = [grid_bg(t)]
+    s = back_out(t / 0.45)
+    cx = 540
+    keys = "".join(f'<rect x="{300+c*125}" y="{720+r*120}" width="105" height="100" rx="18" fill="{GREEN if (c==3) else "#2B4470"}"/>'
+                   + tx(352 + c * 125, 790 + r * 120, k, 46, 700, WHITE, "middle")
+                   for r, row in enumerate(["789÷", "456×", "123−", "0.=+"]) for c, k in enumerate(row))
+    t_q = chunk_t("h1", 0) + 0.3
+    disp = "180.000" if t < t_q else ("¿ ? ? ?" if int(t * 4) % 2 else "¿MÁXIMO?")
+    out.append(f'<g transform="translate({cx} 900) scale({s:.3f}) translate({-cx} -900)">'
+               f'<rect x="270" y="420" width="540" height="830" rx="50" fill="#0F1E3A" stroke="#C9D3E6" stroke-width="6"/>'
+               f'<rect x="305" y="470" width="470" height="200" rx="20" fill="#DFF3DE"/>'
+               + tx(750, 605, disp, 78 if len(disp) < 9 else 70, 700, NAVY, "end") + keys + '</g>')
+    if t >= t_q:
+        out.append(pill(540, 300, "¿CUÁNTO PAGAR?", back_out((t - t_q) / 0.3), fill=GREEN, fg=WHITE, stroke=GREEN, size=58))
+    return "".join(out)
+
+def pre_arras(t):
+    """Transferencia de 20.000 € de arras desde la app del banco."""
+    out = [grid_bg(t)]
+    body = [app_bar("Nueva transferencia")]
+    fields = [(pre_t(1), "Beneficiario", "Vendedor del piso"), (pre_t(2), "Concepto", "Arras / señal piso")]
+    for k, (t0, a, b) in enumerate(fields):
+        if t < t0 - 0.05: continue
+        y = 210 + k * 140
+        body.append(card(y, 120, tx(56, y + 48, a, 24, 500, "#6B7487") + tx(56, y + 92, b, 32, 600), appear(t, t0 - 0.05)))
+    t_imp, t_env = pre_t(3), pre_t(4)
+    if t >= t_imp - 0.05:
+        v = min(20000, 20000 * ease((t - t_imp) / 0.8))
+        body.append(card(490, 160, tx(56, 540, "Importe", 24, 500, "#6B7487") + tx(56, 615, euros(v), 64, 700)))
+    if t >= t_env:
+        p = ease((t - t_env) / 0.35)
+        body.append(f'<rect x="24" y="690" width="512" height="110" rx="55" fill="{GREEN}" opacity="{p:.2f}"/>'
+                    + tick(76, 745) + tx(300, 758, "Transferencia enviada", 32, 700, "#FFFFFF", "middle"))
+    else:
+        body.append(f'<rect x="24" y="690" width="512" height="110" rx="55" fill="#2B4470"/>' + tx(280, 760, "Enviar", 36, 700, "#FFFFFF", "middle"))
+    out.append(phone(540, 760, "".join(body), back_out(t / 0.45)))
+    t_sin = pre_t(5)
+    if t >= t_sin:
+        out.append(pill(540, 170, "SIN HIPOTECA", back_out((t - t_sin) / 0.3), fill=RED, fg=WHITE, stroke=RED, size=56))
+    return "".join(out)
+
+def hook_contrato(t):
+    """Contrato de arras firmado y el banco dice NO."""
+    out = [grid_bg(t)]
+    s = back_out(t / 0.45)
+    out.append(f'<g transform="translate(400 720) scale({s:.3f}) rotate(-5) translate(-400 -720)">'
+               f'<rect x="150" y="330" width="500" height="720" rx="18" fill="{WHITE}"/>'
+               + tx(400, 410, "CONTRATO DE ARRAS", 34, 700, NAVY, "middle") +
+               "".join(f'<rect x="200" y="{460+k*60}" width="{400-(k%3)*60}" height="18" rx="9" fill="#C9D3E6"/>' for k in range(7)) +
+               tx(400, 920, "Señal: 20.000 €", 36, 700, GREEN, "middle") +
+               f'<path d="M220,1000 C260,960 290,1030 330,990 S400,980 430,995" stroke="{NAVY}" stroke-width="5" fill="none"/></g>')
+    out.append(f'<g opacity="{appear(t, 0.3):.2f}">{bank(830, 1230)}</g>')
+    out.append(pill(830, 1290, "BANCO", appear(t, 0.4), size=34))
+    t_no = chunk_t("h1", 1)
+    if t >= t_no:
+        b = back_out((t - t_no) / 0.3)
+        out.append(f'<g transform="translate(830 820) scale({b:.3f}) translate(-830 -820)"><circle cx="830" cy="820" r="120" fill="{RED}"/>'
+                   + tx(830, 858, "NO", 110, 700, WHITE, "middle") + '<path d="M760,920 L740,990 L810,935 Z" fill="' + RED + '"/></g>')
+    return "".join(out)
+
+def pre_ahorro(t):
+    """La cuenta de ahorro sube hasta 45.000 €; el piso cuesta 150.000 €."""
+    out = [grid_bg(t)]
+    body = [app_bar("Cuenta ahorro", GREEN)]
+    t45 = pre_t(2)
+    v = 45000 * ease(min(1.0, t / max(0.5, t45 + 0.6)))
+    body.append(tx(36, 250, "Saldo disponible", 26, 500, "#6B7487") + tx(36, 330, euros(v), 72, 700))
+    n = 12; pts = []
+    for k in range(n):
+        x = 50 + k * 42; frac = (k + 1) / n
+        y = 640 - 230 * frac * min(1.0, v / 45000) - 12 * math.sin(k * 1.7)
+        pts.append(f"{x},{y:.1f}")
+    body.append(card(380, 300, f'<polyline points="{" ".join(pts)}" fill="none" stroke="{GREEN}" stroke-width="8" stroke-linejoin="round"/>'
+                     + tx(56, 425, "Ahorro mes a mes", 24, 500, "#6B7487")))
+    t_p = pre_t(3)
+    if t >= t_p:
+        body.append(card(710, 160, f'<rect x="44" y="730" width="120" height="120" rx="14" fill="#C9D3E6"/><path d="M60,830 L104,770 L148,830 Z" fill="{NAVY}"/>'
+                         + tx(190, 780, "Piso · Zaragoza", 26, 500, "#6B7487") + tx(190, 840, "150.000 €", 52, 700), appear(t, t_p)))
+    out.append(phone(540, 760, "".join(body), back_out(t / 0.45)))
+    t_c = pre_t(4)
+    if t >= t_c + 0.3:
+        out.append(pill(540, 170, "TE FALTAN 105.000 €", back_out((t - t_c - 0.3) / 0.3), fill=RED, fg=WHITE, stroke=RED, size=50))
+    return "".join(out)
+
+def hook_palanca(t):
+    """Palanca: tu dinero (45.000 €) en un lado levanta una casa con ayuda del banco."""
+    out = [grid_bg(t)]
+    t_r = chunk_t("h1", 1)
+    ang = 12 if t < t_r else 12 - 24 * ease((t - t_r) / 0.6)
+    cx, cy = 600, 1050
+    out.append(f'<path d="M{cx-70},{cy+150} L{cx},{cy} L{cx+70},{cy+150} Z" fill="#C9D3E6"/>')
+    out.append(f'<g transform="rotate({-ang:.2f} {cx} {cy})">'
+               f'<rect x="{cx-520}" y="{cy-18}" width="900" height="36" rx="12" fill="#E9EDF5"/>'
+               + coin(cx - 470, cy - 60) + coin(cx - 400, cy - 60) + coin(cx - 435, cy - 115) +
+               tx(cx - 435, cy - 170, "45.000 €", 40, 700, GOLD, "middle") +
+               f'<g transform="translate({cx+290} {cy-18})"><path d="M-110,0 L-110,-150 L0,-240 L110,-150 L110,0 Z" fill="{GREEN}"/>'
+               f'<rect x="-30" y="-90" width="60" height="90" rx="6" fill="#E9EDF5"/></g></g>')
+    if t >= t_r:
+        out.append(pill(780, 560, "+ 80 % BANCO", back_out((t - t_r) / 0.3), fill=GREEN, fg=WHITE, stroke=GREEN, size=50))
+    return "".join(out)
+
+def pre_paga(t):
+    """Llega la paga extra, el ahorro llega a 10.000 € y el dedo va a 'Amortizar hipoteca'."""
+    out = [grid_bg(t)]
+    body = [app_bar("Mi banco")]
+    body.append(card(200, 130, f'<circle cx="80" cy="265" r="30" fill="#DFF3DE"/>' + tx(80, 276, "+", 40, 700, GREEN, "middle")
+                     + tx(126, 255, "Paga extra diciembre", 28, 600) + tx(126, 295, "Ingreso recibido", 24, 500, "#6B7487"), appear(t, 0.2)))
+    t_j, t_10 = pre_t(2), pre_t(3)
+    v = 6200 if t < t_j else 6200 + 3800 * ease((t - t_j) / max(0.4, t_10 - t_j + 0.3))
+    body.append(card(360, 190, tx(56, 410, "Mi ahorro", 26, 500, "#6B7487") + tx(56, 500, euros(v), 76, 700, GREEN if v >= 9999 else NAVY)))
+    t_b = pre_t(4)
+    hi = t >= t_b
+    body.append(f'<rect x="24" y="590" width="512" height="120" rx="60" fill="{GREEN if hi else "#2B4470"}"/>' + tx(280, 667, "Amortizar hipoteca", 36, 700, "#FFFFFF", "middle"))
+    body.append(card(740, 120, tx(56, 790, "Hipoteca · pendiente", 24, 500, "#6B7487") + tx(56, 835, "132.240 €", 36, 700)))
+    if hi:
+        fy = 700 + 60 * (1 - ease((t - t_b) / 0.5))
+        body.append(f'<g transform="translate(400 {fy:.1f})"><path d="M0,0 C-10,-30 -10,-60 0,-70 C10,-60 10,-30 0,0 Z" fill="#F2C9A8"/>'
+                    f'<rect x="-22" y="0" width="44" height="120" rx="20" fill="#F2C9A8"/></g>')
+    out.append(phone(540, 760, "".join(body), back_out(t / 0.45)))
+    return "".join(out)
+
+def hook_balanza(t):
+    """Balanza CUOTA vs PLAZO que se inclina a un lado y a otro."""
+    out = [grid_bg(t)]
+    cx, cy = 540, 620
+    ang = 10 * math.sin(t * 2.6)
+    out.append(f'<rect x="{cx-14}" y="{cy}" width="28" height="640" fill="#C9D3E6"/><rect x="{cx-160}" y="{cy+630}" width="320" height="40" rx="12" fill="#C9D3E6"/>')
+    out.append(f'<circle cx="{cx}" cy="{cy}" r="30" fill="{GREEN}"/>')
+    a = math.radians(ang); L = 340
+    lx, ly = cx - L * math.cos(a), cy - L * math.sin(a)
+    rx, ry = cx + L * math.cos(a), cy + L * math.sin(a)
+    out.append(f'<line x1="{lx:.1f}" y1="{ly:.1f}" x2="{rx:.1f}" y2="{ry:.1f}" stroke="#E9EDF5" stroke-width="22" stroke-linecap="round"/>')
+    for x, y, lab in ((lx, ly, "CUOTA"), (rx, ry, "PLAZO")):
+        out.append(f'<line x1="{x-110:.1f}" y1="{y+250:.1f}" x2="{x:.1f}" y2="{y:.1f}" stroke="#C9D3E6" stroke-width="5"/>'
+                   f'<line x1="{x+110:.1f}" y1="{y+250:.1f}" x2="{x:.1f}" y2="{y:.1f}" stroke="#C9D3E6" stroke-width="5"/>'
+                   f'<path d="M{x-150:.1f},{y+250:.1f} Q{x:.1f},{y+330:.1f} {x+150:.1f},{y+250:.1f} Z" fill="#E9EDF5"/>')
+    t0, t1 = chunk_t("h1", 0), chunk_t("h1", 1)
+    if t >= t0:
+        out.append(pill(lx, ly + 200, "CUOTA", back_out((t - t0) / 0.3), fill=NAVY, fg=WHITE, stroke=GREEN, size=46))
+    if t >= t1:
+        out.append(pill(rx, ry + 200, "PLAZO", back_out((t - t1) / 0.3), fill=GREEN, fg=WHITE, stroke=GREEN, size=46))
+    out.append(pill(540, 300, "10.000 €", back_out(t / 0.4), size=56))
+    return "".join(out)
+
+def pre_nomina(t):
+    """Entra la nómina y salen alquiler, luz, móvil y compra; lo que sobra se queda parado."""
+    out = [grid_bg(t)]
+    body = [app_bar("Movimientos")]
+    movs = [(pre_t(0), "Nómina", +1, "#DFF3DE"), (pre_t(1), "Alquiler", -1, "#FBE3E2"), (pre_t(1) + 0.5, "Luz", -1, "#FBE3E2"),
+            (pre_t(2), "Móvil", -1, "#FBE3E2"), (pre_t(2) + 0.5, "Supermercado", -1, "#FBE3E2")]
+    for k, (t0, lab, sg, bg) in enumerate(movs):
+        if t < t0 - 0.05: continue
+        y = 200 + k * 108
+        col = GREEN if sg > 0 else RED
+        body.append(card(y, 92, f'<circle cx="74" cy="{y+46}" r="26" fill="{bg}"/>' + tx(74, y + 58, "+" if sg > 0 else "−", 36, 700, col, "middle")
+                         + tx(118, y + 58, lab, 30, 600) + tx(510, y + 58, "ingreso" if sg > 0 else "pago", 24, 600, col, "end"), appear(t, t0 - 0.05)))
+    t_s = pre_t(3)
+    if t >= t_s:
+        body.append(card(760, 150, tx(56, 810, "Lo que te sobra", 26, 500, "#6B7487") + tx(56, 880, "Parado en la cuenta", 38, 700, "#6B7487"), appear(t, t_s)))
+    out.append(phone(540, 760, "".join(body), back_out(t / 0.45)))
+    t_m = pre_t(6)
+    if t >= t_m:
+        n = 1 + int((t - t_m) * 6)
+        out.append(pill(540, 170, f"MES TRAS MES · {MESES[n % 12].upper()}", back_out((t - t_m) / 0.3), fill="#6B7487", fg=WHITE, stroke="#6B7487", size=46))
+    return "".join(out)
+
+def hook_cinco(t):
+    """Una moneda se reparte en 5 caminos de inversión."""
+    out = [grid_bg(t)]
+    out.append(coin(540, 760, 2.4 * back_out(t / 0.4)))
+    labs = ["ALQUILAR", "HABITACIONES", "REFORMAR", "GARAJES", "TU CASA"]
+    pos = [(250, 470), (830, 470), (200, 1050), (880, 1050), (540, 1300)]
+    t_w = chunk_t("h1", 1)
+    for k, ((x, y), lab) in enumerate(zip(pos, labs)):
+        t0 = 0.4 + k * 0.25
+        if t < t0: continue
+        p = ease((t - t0) / 0.4)
+        xx, yy = 540 + (x - 540) * p, 760 + (y - 760) * p
+        out.append(f'<line x1="540" y1="760" x2="{xx:.1f}" y2="{yy:.1f}" stroke="{GREEN}" stroke-width="5" stroke-dasharray="12 10" opacity="0.7"/>')
+        out.append(f'<circle cx="{xx:.1f}" cy="{yy:.1f}" r="62" fill="{GREEN if k == 4 else "#2B4470"}" stroke="#E9EDF5" stroke-width="5"/>' + tx(xx, yy + 22, str(k + 1), 64, 700, WHITE, "middle"))
+        out.append(tx(xx, yy + 110, lab, 34, 700, WHITE, "middle"))
+    if t >= t_w:
+        out.append(pill(540, 250, "QUE TRABAJE PARA TI", back_out((t - t_w) / 0.3), fill=GREEN, fg=WHITE, stroke=GREEN, size=48))
+    return "".join(out)
+
+def pre_simulador(t):
+    """Simulador del banco: perfil bueno, pero piden 48.000 € de ahorro y no llegas."""
+    out = [grid_bg(t)]
+    body = [app_bar("Simulador hipoteca")]
+    rows = [(pre_t(0), "Edad", "30 años"), (pre_t(1), "Contrato", "Indefinido"), (pre_t(2), "Vivienda actual", "Alquiler")]
+    for k, (t0, a, b) in enumerate(rows):
+        if t < t0 - 0.05: continue
+        y = 200 + k * 108
+        body.append(card(y, 92, tick(70, y + 46) + tx(108, y + 58, a, 28, 500, "#6B7487") + tx(510, y + 58, b, 30, 700, NAVY, "end"), appear(t, t0 - 0.05)))
+    t_p, t_30, t_no = pre_t(3), pre_t(4), pre_t(5)
+    if t >= t_p:
+        body.append(card(540, 110, tx(56, 588, "Piso de", 26, 500, "#6B7487") + tx(510, 610, "160.000 €", 44, 700, NAVY, "end"), appear(t, t_p)))
+    if t >= t_30:
+        body.append(card(670, 150, tx(56, 715, "Ahorro necesario (≈30 %)", 26, 500, "#6B7487") + tx(56, 790, "48.000 €", 60, 700, RED), appear(t, t_30)))
+    if t >= t_no:
+        body.append(f'<rect x="24" y="840" width="512" height="100" rx="50" fill="#FBE3E2"/>' + tick(90, 890, False) + tx(300, 902, "Te falta ahorro", 34, 700, RED, "middle"))
+    out.append(phone(540, 760, "".join(body), back_out(t / 0.45)))
+    return "".join(out)
+
+def hook_llave(t):
+    """Casa con candado; la llave AVAL ICO la abre."""
+    out = [grid_bg(t)]
+    cx, by = 540, 1150
+    s = back_out(t / 0.45)
+    t_ico = chunk_t("h1", 1)
+    opened = t >= t_ico + 0.5
+    col = GREEN if opened else "#1E3560"
+    out.append(f'<g transform="translate({cx} {by}) scale({s:.3f}) translate({-cx} {-by})">'
+               f'<path d="M{cx-260},{by} L{cx-260},{by-360} L{cx},{by-560} L{cx+260},{by-360} L{cx+260},{by} Z" fill="{col}"/>'
+               f'<path d="M{cx-300},{by-330} L{cx},{by-600} L{cx+300},{by-330}" stroke="#E9EDF5" stroke-width="34" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+               f'<rect x="{cx-70}" y="{by-240}" width="140" height="120" rx="14" fill="{GOLD}"/>'
+               f'<path d="M{cx-45},{by-240} L{cx-45},{by-290} A45,45 0 0 1 {cx+45},{by-290} L{cx+45},{by-(270 if opened else 240)}" stroke="{GOLD}" stroke-width="18" fill="none"/>'
+               f'<circle cx="{cx}" cy="{by-185}" r="14" fill="{NAVY}"/></g>')
+    if t >= 0.4:
+        p = ease((t - 0.4) / max(0.3, t_ico + 0.4 - 0.4))
+        kx = 1000 - (1000 - cx - 60) * p
+        out.append(f'<g transform="translate({kx:.1f} {by-185})"><circle cx="90" cy="0" r="46" fill="none" stroke="{GOLD}" stroke-width="18"/>'
+                   f'<rect x="-40" y="-9" width="100" height="18" fill="{GOLD}"/><rect x="-40" y="0" width="14" height="30" fill="{GOLD}"/><rect x="-14" y="0" width="14" height="22" fill="{GOLD}"/></g>')
+    if t >= t_ico:
+        out.append(pill(540, 400, "AVAL ICO", back_out((t - t_ico) / 0.3), fill=GREEN, fg=WHITE, stroke=GREEN, size=64))
+    return "".join(out)
+
 PRE_HOOKS = {"tiburon": pre_tiburon, "cohete": pre_cohete, "rayo": pre_rayo, "pulpo": pre_pulpo,
-             "alquiler": pre_alquiler}
+             "alquiler": pre_alquiler, "tasacion": pre_tasacion, "anuncio": pre_anuncio, "arras": pre_arras,
+             "ahorro": pre_ahorro, "paga": pre_paga, "nomina": pre_nomina, "simulador": pre_simulador}
 HOOKS = {"globo": hook_globo, "monedas": hook_monedas, "crono": hook_crono, "sello": hook_sello,
-         "casa": hook_casa}
+         "casa": hook_casa, "hueco": hook_hueco, "calculadora": hook_calculadora, "contrato": hook_contrato,
+         "palanca": hook_palanca, "balanza": hook_balanza, "cinco": hook_cinco, "llave": hook_llave}
 
 # ---------- profesor ----------
 def fit_font(txt):
@@ -475,7 +800,7 @@ def board_content(t):
     for i, ln in enumerate(LINES):
         if t < ln["t0"]: continue
         p = min(1.0, (t - ln["t0"]) / (ln["t1"] - ln["t0"]))
-        out.append(f'<clipPath id="c{i}"><rect x="{BOARD_X-10}" y="{ln["y"]-80}" width="{p*ln["w"]+14:.1f}" height="110"/></clipPath>')
+        out.append(f'<clipPath id="c{i}"><rect x="{BOARD_X-10}" y="{ln["y"]-80}" width="{(p*ln["w"]+14) if p < 1 else (ln["w"]*1.2+60):.1f}" height="110"/></clipPath>')
         out.append(f'<text clip-path="url(#c{i})" x="{BOARD_X}" y="{ln["y"]}" font-family="Comic Relief" font-size="{ln["size"]}" '
                    f'font-style="italic" fill="{P.INK[ln["color"]]}">{esc(ln["txt"])}</text>')
         if ln["und"] and t > ln["t1"]:
